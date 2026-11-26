@@ -9,9 +9,34 @@ fi
 
 echo "Installing build dependencies"
 if command -v dnf >/dev/null; then
+    # Enterprise Linux keeps build tools out of its default repos: ninja, nasm, yasm, autoconf-archive and the xcb
+    # extension headers are in CRB, patchelf is in EPEL. Both are standard for a build machine; enabling them is cheap and
+    # the individual installs below report anything a release still does not carry.
+    dnf install -y -q dnf-plugins-core >/dev/null 2>&1 || true
+    # dnf4 (EL9) takes --set-enabled, dnf5 (EL10) takes "setopt repo.enabled=1".
+    if dnf config-manager --set-enabled crb >/dev/null 2>&1 || dnf config-manager setopt crb.enabled=1 >/dev/null 2>&1; then
+        echo "Enabled the CRB repository"
+    fi
+    dnf install -y -q epel-release >/dev/null 2>&1 || true
+    # C++20 <format> needs GCC 13+, which Enterprise Linux 9's default GCC 11 doesn't have.
+    gcc_major=""
+    if command -v g++ >/dev/null; then
+        gcc_major="$(g++ -dumpversion 2>/dev/null | cut -d. -f1 || true)"
+    fi
+    if [ -z "$gcc_major" ] || [ "$gcc_major" -lt 13 ]; then
+        echo "No GCC 13+ yet, adding a gcc-toolset"
+        # GCC 14 first: that is the toolset the Linux build is developed and packaged against; 15 and 13 still work.
+        for ts in 14 15 13; do
+            if dnf -y install "gcc-toolset-$ts" >/dev/null 2>&1; then
+                echo "Using gcc-toolset-$ts for the C++20 build"
+                break
+            fi
+        done
+    fi
     # gcc, autotools and nasm/yasm: vcpkg builds most ports from source, ffmpeg assembles with nasm.
     # libxcb-devel/xorg-x11-proto-devel: src/render links X11::xcb.  rpm-build + patchelf: scripts/linux/package.sh.
-    pkgs="gcc gcc-c++ make ninja-build git curl zip unzip tar which pkgconf-pkg-config patchelf rpm-build
+    # curl is not listed: the image's curl-minimal conflicts with the full curl package and already provides the binary.
+    pkgs="gcc gcc-c++ make ninja-build git zip unzip tar which pkgconf-pkg-config patchelf rpm-build
         autoconf autoconf-archive automake libtool bison flex gperf gettext gettext-devel patch
         perl-IPC-Cmd perl-ExtUtils-MakeMaker
         nasm yasm
@@ -19,22 +44,29 @@ if command -v dnf >/dev/null; then
         xcb-util-cursor-devel xcb-util-devel xcb-util-image-devel xcb-util-keysyms-devel
         xcb-util-renderutil-devel xcb-util-wm-devel libxkbcommon-devel libxkbcommon-x11-devel
         mesa-libGL-devel vulkan-loader-devel kernel-headers python3 python3-pip"
-    # C++20 <format> needs GCC 13+, which Enterprise Linux 9's default GCC 11 doesn't have.
-    gcc_major="$(g++ -dumpversion 2>/dev/null | cut -d. -f1)"
-    if [ -z "$gcc_major" ] || [ "$gcc_major" -lt 13 ]; then
-        echo "Default g++ is older than 13, adding a gcc-toolset"
-        for ts in 15 14 13; do
-            if dnf -y install "gcc-toolset-$ts" >/dev/null 2>&1; then
-                echo "Using gcc-toolset-$ts for the C++20 build"
-                break
-            fi
+    # One unknown name fails dnf's whole transaction, and which repos are enabled differs per release, so fall back to
+    # one package at a time and report what this system does not carry.
+    if ! dnf install -y --setopt=install_weak_deps=False $pkgs; then
+        missing=()
+        for pkg in $pkgs; do
+            dnf install -y -q --setopt=install_weak_deps=False "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
         done
+        if [ ${#missing[@]} -gt 0 ]; then
+            echo "[warn] not in this system's enabled repos: ${missing[*]}"
+        fi
     fi
-    # shellcheck disable=SC2086
-    dnf install -y --setopt=install_weak_deps=False $pkgs
     # CMake 3.28+ is required; EL9's dnf carries 3.26, so take the wheel when the system one is too old.
-    if ! cmake --version 2>/dev/null | awk 'NR==1 {split($3, v, "."); exit !(v[1] > 3 || (v[1] == 3 && v[2] >= 28))}'; then
+    if ! { command -v cmake >/dev/null && cmake --version 2>/dev/null | awk 'NR==1 {split($3, v, "."); exit !(v[1] > 3 || (v[1] == 3 && v[2] >= 28))}'; }; then
         python3 -m pip install --upgrade "cmake>=3.28"
+    fi
+    # Everything the build and the packaging step run, checked once: a missing one fails much later otherwise.
+    lacking=""
+    for tool in gcc g++ make ninja git curl zip unzip tar nasm perl rpmbuild patchelf cmake; do
+        command -v "$tool" >/dev/null || lacking="$lacking $tool"
+    done
+    if [ -n "$lacking" ]; then
+        echo "[failed] Still missing:$lacking. Enable the CRB repo (autoconf-archive) and EPEL (patchelf), or install them by hand." >&2
+        exit 1
     fi
 elif command -v apt-get >/dev/null; then
     pkgs="build-essential ninja-build git curl zip unzip tar pkg-config patchelf rpm
@@ -44,6 +76,9 @@ elif command -v apt-get >/dev/null; then
         libxcb-render-util0-dev libxcb-icccm4-dev libxkbcommon-dev libxkbcommon-x11-dev"
     # shellcheck disable=SC2086
     apt-get update && apt-get install -y --no-install-recommends $pkgs
+    if ! cmake --version 2>/dev/null | awk 'NR==1 {split($3, v, "."); exit !(v[1] > 3 || (v[1] == 3 && v[2] >= 28))}'; then
+        python3 -m pip install --upgrade "cmake>=3.28"
+    fi
 else
     echo "[failed] No dnf or apt-get; install the equivalents of: gcc g++ make ninja autoconf automake libtool nasm yasm pkg-config patchelf rpm-build libxcb-devel xorg-x11-proto-devel" >&2
     exit 1
