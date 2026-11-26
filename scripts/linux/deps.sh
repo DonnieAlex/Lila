@@ -35,10 +35,13 @@ if command -v dnf >/dev/null; then
     fi
     # gcc, autotools and nasm/yasm: vcpkg builds most ports from source, ffmpeg assembles with nasm.
     # libxcb-devel/xorg-x11-proto-devel: src/render links X11::xcb.  rpm-build + patchelf: scripts/linux/package.sh.
+    # Enterprise Linux splits perl's core modules into packages nothing else pulls; openssl's Configure needs FindBin
+    # and Time::Piece, and the rest cover the usual configure/autotools scripts.
     # curl is not listed: the image's curl-minimal conflicts with the full curl package and already provides the binary.
     pkgs="gcc gcc-c++ make ninja-build git zip unzip tar which pkgconf-pkg-config patchelf rpm-build
         autoconf autoconf-archive automake libtool bison flex gperf gettext gettext-devel patch
-        perl-IPC-Cmd perl-ExtUtils-MakeMaker
+        perl-IPC-Cmd perl-ExtUtils-MakeMaker perl-FindBin perl-Time-HiRes perl-Getopt-Long perl-Data-Dumper
+        perl-File-Temp perl-Pod-Usage perl-Digest-SHA perl-IO-Compress perl-Archive-Tar perl-Time-Piece
         nasm yasm
         libxcb-devel xorg-x11-proto-devel libX11-devel libXau-devel libXdmcp-devel
         xcb-util-cursor-devel xcb-util-devel xcb-util-image-devel xcb-util-keysyms-devel
