@@ -1,0 +1,14 @@
+--- a/snappy.cc
++++ b/snappy.cc
+@@ -66,6 +66,11 @@
+ #include <immintrin.h>
+ #elif SNAPPY_HAVE_NEON_CRC32
+ #include <arm_acle.h>
++#elif defined(__AVX__)
++// The port forces SNAPPY_HAVE_BMI2 and SNAPPY_HAVE_X86_CRC32 off, so nothing above pulls in <immintrin.h>. MemCopy
++// still takes its AVX path whenever the compiler's default -march defines __AVX__, which is the case for
++// distributions that build for x86-64-v3 (Enterprise Linux 10), so the intrinsics have to come in here.
++#include <immintrin.h>
+ #endif
+ 
+ #include <algorithm>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-lila-scene">
+    <comment>Lila scene</comment>
+    <glob pattern="*.lila"/>
+    <icon name="lila"/>
+  </mime-type>
+  <mime-type type="application/x-lila-scene-text">
+    <comment>Lila text scene</comment>
+    <glob pattern="*.lilaa"/>
+    <icon name="lila"/>
+  </mime-type>
+</mime-info>

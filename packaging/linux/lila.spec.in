@@ -1,0 +1,77 @@
+# Lila as an RPM: the whole app is bundled under /usr/lib64/lila (Qt, ffmpeg, the Python runtime and every other
+# library it needs), with /usr/bin/lila pointing at it. Built by scripts/linux/package.sh from an already built tree;
+# _stagedir is the staged app directory.
+%global debug_package %{nil}
+%global __brp_check_rpaths %{nil}
+# The bundled Python stdlib is ours to byte-compile at run time (Lila writes bytecode itself).
+%global __brp_python_bytecompile %{nil}
+# The bundled stdlib ships scripts with "#!/usr/bin/env python", which this build-time check refuses.
+%global __brp_mangle_shebangs %{nil}
+# Nothing outside the standard prefixes is installed by this package, so an absolute interpreter requirement from a
+# bundled script's shebang ("#!/<build machine>/python3") would make the RPM uninstallable.
+%global __requires_exclude ^/(home|tmp|root|tools|Users)/
+%global _python_bytecompile_errors_terminate_build 0
+
+Name:           lila
+Version:        @VERSION@
+Release:        1@RELEASE_SUFFIX@
+Summary:        3D app for game assets with a first-class Unreal pipeline
+License:        SEE LICENSE IN /usr/share/licenses/lila
+URL:            https://lila-3d.github.io/
+# Bundled libraries are private to the app, so nothing from the dependency list is stitched into Requires for them;
+# the automatic generator still adds the real system libraries (glibc, X11, Mesa, ...).
+AutoReqProv:    yes
+Requires:       vulkan-loader
+Requires:       mesa-libGL
+Requires:       libX11-xcb
+Requires:       libxcb
+Requires:       libxkbcommon
+Requires:       fontconfig
+Requires:       freetype
+
+%description
+Lila is a 3D application for game asset creation: a Maya-style workflow, a modern
+multithreaded core and an Unreal-first pipeline. This package bundles everything the
+app needs except the graphics driver, Vulkan loader and the X11 libraries.
+
+%prep
+%build
+%install
+rm -rf %{buildroot}
+mkdir -p %{buildroot}%{_libdir}/lila %{buildroot}%{_bindir}
+cp -a %{_stagedir}/. %{buildroot}%{_libdir}/lila/
+ln -s ../%{_lib}/lila/lila %{buildroot}%{_bindir}/lila
+
+install -Dpm 644 %{_sourcedir}/lila.desktop %{buildroot}%{_datadir}/applications/lila.desktop
+install -Dpm 644 %{_sourcedir}/lila-mime.xml %{buildroot}%{_datadir}/mime/packages/lila.xml
+install -Dpm 644 %{_sourcedir}/LICENSE %{buildroot}%{_datadir}/licenses/lila/LICENSE
+install -Dpm 644 %{_sourcedir}/THIRD-PARTY-NOTICES.md %{buildroot}%{_datadir}/licenses/lila/THIRD-PARTY-NOTICES.md
+for size in 32 64 128 256 512; do
+    install -Dpm 644 %{_sourcedir}/icon_${size}.png %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/lila.png
+done
+
+%post
+update-mime-database %{_datadir}/mime >/dev/null 2>&1 || :
+touch --no-create %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
+gtk-update-icon-cache -q %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
+update-desktop-database %{_datadir}/applications >/dev/null 2>&1 || :
+
+%postun
+update-mime-database %{_datadir}/mime >/dev/null 2>&1 || :
+touch --no-create %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
+gtk-update-icon-cache -q %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
+update-desktop-database %{_datadir}/applications >/dev/null 2>&1 || :
+
+# Directory entries, not a generated list: resources carry spaces in their names ("hair strands.png") and rpm file
+# lists are whitespace-separated.
+%files
+%{_libdir}/lila
+%{_bindir}/lila
+%{_datadir}/applications/lila.desktop
+%{_datadir}/mime/packages/lila.xml
+%{_datadir}/icons/hicolor/*/apps/lila.png
+%{_datadir}/licenses/lila
+
+%changelog
+* @CHANGELOG_DATE@ Lila release bot <noreply@github.com> - @VERSION@
+- Lila @VERSION@ for Linux

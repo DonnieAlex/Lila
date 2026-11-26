@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Lila
+GenericName=3D Content Creation
+Comment=3D app for game assets with an Unreal pipeline
+Exec=lila %f
+Icon=lila
+Terminal=false
+Categories=Graphics;3DGraphics;
+Keywords=3d;model;animation;rigging;unreal;maya;
+MimeType=application/x-lila-scene;application/x-lila-scene-text;
+StartupNotify=true
+StartupWMClass=lila

@@ -33,13 +33,31 @@ scripts\installer\build.cmd            # writes build-installer\Lila-<version>-S
 
 Tests: `scripts\t.cmd build RelWithDebInfo -LE slow`. `-L slow` runs the slow suites (every shipped material evaluated and linted, about 20 minutes).
 
-### Linux (untested)
+### Linux (alpha)
 
-Experimental: nobody has built Lila on Linux yet, and Ubuntu LTS is the only supported distro. Needs CMake 3.28+, Ninja, a C++20 compiler and a [vcpkg](https://github.com/microsoft/vcpkg) clone after its `bootstrap-vcpkg.sh`. Qt comes from vcpkg and Python 3.14 is downloaded into `.deps`, so the distro's Qt and Python aren't used. USD is off.
+Built and packaged on AlmaLinux 10 and Rocky Linux 9; the release RPM is built inside Rocky Linux 9, so it runs on EL9 and
+newer. Qt comes from vcpkg and Python 3.14 is downloaded into `.deps`, so neither the distro's Qt nor its Python is used.
+USD is off on Linux (its port only knows a Windows Python layout). Needs CMake 3.28+, Ninja, GCC 13+ (EL9 gets there
+through gcc-toolset) and a [vcpkg](https://github.com/microsoft/vcpkg) clone after its `bootstrap-vcpkg.sh`.
 
 ```
-VCPKG_ROOT=<vcpkg clone> bash build.sh       # or: bash build.sh <dir> <config>
+scripts/linux/deps.sh                        # distro packages, once (asks for sudo)
+VCPKG_ROOT=<vcpkg clone> ./build.sh          # or: ./build.sh <dir> <config>
+scripts/linux/package.sh                     # tarball + RPM in build/packages
 ```
+
+`scripts/linux/env.sh` is what the scripts source: it defaults `VCPKG_ROOT` to `~/vcpkg-lila` and fetches Python 3.14.
+The first build compiles every vcpkg dependency (Qt is the long one, roughly an hour); later builds reuse them.
+The tarball is a relocatable folder with the bundled interpreter, Qt plugins and every library Lila needs; the RPM
+installs the same tree to `/usr/lib64/lila` with `/usr/bin/lila`, a desktop entry and the `.lila` file type. Both are
+checked by running the staged `lila --version` and a `lilabatch` script that imports the bundled Python.
+`scripts/linux/package.sh` needs `patchelf` and `rpm-build` for that; `deps.sh` installs them.
+
+`-DLILA_CAD=OFF` drops OpenCascade (STEP, IGES and BREP import) from a Linux build; `-DLILA_VOLUMES=OFF` drops the
+volume nodes the same way. USD is always off here.
+
+The GitHub workflow `.github/workflows/build.yml` builds the tarball and the RPM inside a Rocky Linux 9 container and
+publishes them to the fork's releases on a `v*` tag (or by hand: Actions > Linux > Run workflow, with the tag to publish).
 
 ### Unreal
 
