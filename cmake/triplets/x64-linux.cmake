@@ -2,6 +2,11 @@ set(VCPKG_TARGET_ARCHITECTURE x64)
 set(VCPKG_CRT_LINKAGE dynamic)
 set(VCPKG_LIBRARY_LINKAGE static)
 set(VCPKG_CMAKE_SYSTEM_NAME Linux)
+# Release only by default: every artifact Lila ships on Linux is Release, and building each dependency twice doubles the
+# CI build time and the cache. Set LILA_VCPKG_DEBUG_DEPS=1 to get debug dependencies for a Debug build.
+if(NOT DEFINED ENV{LILA_VCPKG_DEBUG_DEPS})
+    set(VCPKG_BUILD_TYPE release)
+endif()
 
 # Shared like on Windows. Qt: every Lila library and extension uses it, and static copies would each carry their own
 # QApplication, metatypes and plugins. FFmpeg: LGPL, and its x86 asm isn't PIC, so it can't go into a .so statically.
