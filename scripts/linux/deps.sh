@@ -35,18 +35,21 @@ if command -v dnf >/dev/null; then
     fi
     # gcc, autotools and nasm/yasm: vcpkg builds most ports from source, ffmpeg assembles with nasm.
     # libxcb-devel/xorg-x11-proto-devel: src/render links X11::xcb.  rpm-build + patchelf: scripts/linux/package.sh.
-    # Enterprise Linux splits perl's core modules into packages nothing else pulls; openssl's Configure needs FindBin
-    # and Time::Piece, and the rest cover the usual configure/autotools scripts.
+    # Enterprise Linux splits perl's core modules into packages that nothing else pulls in, and configure scripts need
+    # them (openssl's wants FindBin and Time::Piece, libxcrypt's wants open). Naming them as dnf provides installs
+    # whichever package carries each one, on any Enterprise Linux release.
+    perl_modules="perl(open) perl(encoding) perl(FindBin) perl(Time::Piece) perl(Time::HiRes) perl(IPC::Cmd)
+        perl(ExtUtils::MakeMaker) perl(Getopt::Long) perl(Data::Dumper) perl(File::Temp) perl(File::Path)
+        perl(File::Basename) perl(File::Copy) perl(File::Spec) perl(Pod::Usage) perl(Digest::SHA) perl(Archive::Tar)
+        perl(IO::Compress::Gzip) perl(JSON::PP) perl(Encode) perl(Cwd) perl(Config) perl(Test::More)"
     # curl is not listed: the image's curl-minimal conflicts with the full curl package and already provides the binary.
     pkgs="gcc gcc-c++ make ninja-build git zip unzip tar which pkgconf-pkg-config patchelf rpm-build
         autoconf autoconf-archive automake libtool bison flex gperf gettext gettext-devel patch
-        perl-IPC-Cmd perl-ExtUtils-MakeMaker perl-FindBin perl-Time-HiRes perl-Getopt-Long perl-Data-Dumper
-        perl-File-Temp perl-Pod-Usage perl-Digest-SHA perl-IO-Compress perl-Archive-Tar perl-Time-Piece
         nasm yasm
         libxcb-devel xorg-x11-proto-devel libX11-devel libXau-devel libXdmcp-devel
         xcb-util-cursor-devel xcb-util-devel xcb-util-image-devel xcb-util-keysyms-devel
         xcb-util-renderutil-devel xcb-util-wm-devel libxkbcommon-devel libxkbcommon-x11-devel
-        mesa-libGL-devel vulkan-loader-devel kernel-headers python3 python3-pip"
+        mesa-libGL-devel vulkan-loader-devel kernel-headers python3 python3-pip $perl_modules"
     # One unknown name fails dnf's whole transaction, and which repos are enabled differs per release, so fall back to
     # one package at a time and report what this system does not carry.
     if ! dnf install -y --setopt=install_weak_deps=False $pkgs; then
@@ -58,13 +61,24 @@ if command -v dnf >/dev/null; then
             echo "[warn] not in this system's enabled repos: ${missing[*]}"
         fi
     fi
+    # Enterprise Linux ships autoconf 2.69, and gperf (a fontconfig dependency) needs 2.70 or newer for its configure.ac.
+    if ! autoconf --version 2>/dev/null | awk 'NR==1 {split($NF, v, "."); exit !(v[1] > 2 || (v[1] == 2 && v[2] >= 70))}'; then
+        echo "Building autoconf 2.72 into /usr/local (the distro's 2.69 is too old for gperf)"
+        autoconf_tmp="$(mktemp -d)"
+        curl -sSfL https://ftp.gnu.org/gnu/autoconf/autoconf-2.72.tar.gz | tar -xz -C "$autoconf_tmp"
+        ( cd "$autoconf_tmp/autoconf-2.72" && ./configure --prefix=/usr/local >/dev/null \
+            && make -j"$(nproc)" >/dev/null && make install >/dev/null )
+        rm -rf "$autoconf_tmp"
+        hash -r
+        autoconf --version | head -n1
+    fi
     # CMake 3.28+ is required; EL9's dnf carries 3.26, so take the wheel when the system one is too old.
     if ! { command -v cmake >/dev/null && cmake --version 2>/dev/null | awk 'NR==1 {split($3, v, "."); exit !(v[1] > 3 || (v[1] == 3 && v[2] >= 28))}'; }; then
         python3 -m pip install --upgrade "cmake>=3.28"
     fi
     # Everything the build and the packaging step run, checked once: a missing one fails much later otherwise.
     lacking=""
-    for tool in gcc g++ make ninja git curl zip unzip tar nasm perl rpmbuild patchelf cmake; do
+    for tool in gcc g++ make ninja git curl zip unzip tar nasm perl rpmbuild patchelf cmake autoconf aclocal; do
         command -v "$tool" >/dev/null || lacking="$lacking $tool"
     done
     if [ -n "$lacking" ]; then

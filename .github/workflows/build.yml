@@ -83,6 +83,10 @@ jobs:
           echo "LILA_PYTHON_DIR=$LILA_PYTHON_DIR" >> "$GITHUB_ENV"
           # No $GITHUB_PATH here: rockylinux:9's image carries no PATH in its config, and the runner would replace the
           # container's PATH with just the added entries, leaving the next step unable to find bash.
+          # Later steps build with the compiler env.sh picked (a gcc-toolset on Enterprise Linux 9).
+          for v in CC CXX; do
+            [ -n "${!v:-}" ] && echo "$v=${!v}" >> "$GITHUB_ENV"
+          done
           # vcpkg's host tools take `python3` from PATH, and Enterprise Linux ships 3.9, which meson refuses.
           ln -sf "$LILA_PYTHON_DIR/bin/python3" /usr/local/bin/python3
           python3 --version
