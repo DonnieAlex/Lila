@@ -54,7 +54,9 @@ checked by running the staged `lila --version` and a `lilabatch` script that imp
 `scripts/linux/package.sh` needs `patchelf` and `rpm-build` for that; `deps.sh` installs them.
 
 `-DLILA_CAD=OFF` drops OpenCascade (STEP, IGES and BREP import) from a Linux build; `-DLILA_VOLUMES=OFF` drops the
-volume nodes the same way. USD is always off here.
+volume nodes the same way. USD is always off here. Dependencies build Release only (each artifact ships Release, and
+building them twice doubles the build); export `LILA_VCPKG_DEBUG_DEPS=1` before the first configure if you need a Debug
+build of Lila itself.
 
 The GitHub workflow `.github/workflows/build.yml` builds the tarball and the RPM inside a Rocky Linux 9 container and
 publishes them to the fork's releases on a `v*` tag (or by hand: Actions > Linux > Run workflow, with the tag to publish).
