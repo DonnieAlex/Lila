@@ -130,7 +130,7 @@ jobs:
               --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" "$OUT_DIR"/*.tar.gz "$OUT_DIR"/*.rpm "$OUT_DIR"/sha256sums.txt \
-              --repo "$GITHUB_REPOSITORY" --title "Lila $TAG (Linux)" --generate-notes
+              --repo "$GITHUB_REPOSITORY" --title "Lila ${TAG#v} (Linux)" --generate-notes
           fi
           echo "Published: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
 
